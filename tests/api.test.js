@@ -115,3 +115,58 @@ describe('Checkpoint 4 Single-Item Conditional Retrieval Tests', () => {
         expect(Array.isArray(res.body)).toBe(true);
     });
 });
+
+describe('Checkpoint 5 Conditional Search & Anti-Dump Tests', () => {
+    let postAId;
+    let postBId;
+
+    beforeAll(async () => {
+        const resA = await request(app).post('/api/posts').send({
+            title: 'EVA Foam Helmet Build',
+            author_id: 1,
+            hub_id: 1,
+            content: 'Heat-formed foam plates',
+            completion_pct: 90,
+            materials: ['EVA Foam', 'Plasti Dip'],
+            tags: ['Armor', 'Weathering']
+        });
+        postAId = resA.body.id;
+
+        const resB = await request(app).post('/api/posts').send({
+            title: 'Victorian Corset',
+            author_id: 1,
+            hub_id: 2,
+            content: 'Steel boning channels',
+            completion_pct: 100,
+            materials: ['Cotton Coutil', 'Spiral Steel Boning'],
+            tags: ['Tailoring', 'Historical']
+        });
+        postBId = resB.body.id;
+    });
+
+    it('GET /api/search without filters should return 400 and prevent full DB dump', async () => {
+        const res = await request(app).get('/api/search');
+        expect(res.statusCode).toBe(400);
+        expect(res.body).toHaveProperty('error');
+    });
+
+    it('GET /api/search?material=... should return only matching posts', async () => {
+        const res = await request(app).get('/api/search?material=EVA%20Foam');
+        expect(res.statusCode).toBe(200);
+        expect(Array.isArray(res.body)).toBe(true);
+        expect(res.body.some(p => p.id === postAId)).toBe(true);
+        expect(res.body.some(p => p.id === postBId)).toBe(false);
+    });
+
+    it('GET /api/search with combined material AND tag should enforce intersection', async () => {
+        // Valid intersection
+        const matchRes = await request(app).get('/api/search?material=EVA%20Foam&tag=Weathering');
+        expect(matchRes.statusCode).toBe(200);
+        expect(matchRes.body.some(p => p.id === postAId)).toBe(true);
+
+        // Mismatched intersection (Post A's material + Post B's tag)
+        const emptyRes = await request(app).get('/api/search?material=EVA%20Foam&tag=Historical');
+        expect(emptyRes.statusCode).toBe(200);
+        expect(emptyRes.body.length).toBe(0);
+    });
+});
