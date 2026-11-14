@@ -60,6 +60,8 @@ function syncMaterialsAndTags(postId, materials = [], tags = []) {
     }
 }
 
+//------GET ROUTES------
+
 // GET /api/posts/:id - Single item
 app.get('/api/posts/:id', (req, res) => {
     try {
@@ -127,6 +129,86 @@ app.get('/api/posts/:id/comments', (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
+
+// GET /api/materials - Populate dropdown options
+app.get('/api/materials', (req, res) => {
+    try {
+        const materials = db.prepare('SELECT * FROM materials ORDER BY name ASC').all();
+        res.json(materials);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// GET /api/tags - Populate dropdown options
+app.get('/api/tags', (req, res) => {
+    try {
+        const tags = db.prepare('SELECT * FROM tags ORDER BY name ASC').all();
+        res.json(tags);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// GET /api/search - Conditional relational search
+app.get('/api/search', (req, res) => {
+    try {
+        const { material, tag, hub_id } = req.query;
+
+        const cleanMat = material ? material.trim() : '';
+        const cleanTag = tag ? tag.trim() : '';
+        const numericHubId = hub_id && hub_id !== 'all' ? parseInt(hub_id, 10) : null;
+
+        // Guard against full database dumps when no valid search criteria are supplied
+        if (!cleanMat && !cleanTag && (!numericHubId || isNaN(numericHubId))) {
+            return res.status(400).json({
+                error: 'At least one search filter (material, tag, or hub_id) is required.'
+            });
+        }
+
+        let query = `
+            SELECT DISTINCT post.*, u.username as author_name, hub.name as hub_name
+            FROM posts post
+            JOIN users u ON post.author_id = u.id
+            JOIN hubs hub ON post.hub_id = hub.id
+        `;
+        const conditions = [];
+        const params = [];
+
+        if (cleanMat) {
+            query += `
+                JOIN post_materials pm ON post.id = pm.post_id
+                JOIN materials m ON pm.material_id = m.id
+            `;
+            conditions.push(`LOWER(m.name) = LOWER(?)`);
+            params.push(cleanMat);
+        }
+
+        if (cleanTag) {
+            query += `
+                JOIN post_tags pt ON post.id = pt.post_id
+                JOIN tags t ON pt.tag_id = t.id
+            `;
+            conditions.push(`LOWER(t.name) = LOWER(?)`);
+            params.push(cleanTag);
+        }
+
+        if (numericHubId && !isNaN(numericHubId)) {
+            conditions.push(`post.hub_id = ?`);
+            params.push(numericHubId);
+        }
+
+        query += ` WHERE ` + conditions.join(' AND ');
+        query += ` ORDER BY post.created_at DESC`;
+
+        const results = db.prepare(query).all(...params);
+        res.json(results);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+//------POST ROUTES------
 
 // POST /api/posts
 app.post('/api/posts', (req, res) => {
@@ -206,6 +288,8 @@ app.post('/api/posts/:id/comments', (req, res) => {
     }
 });
 
+//------PUT ROUTES------
+
 // PUT /api/posts/:id
 app.put('/api/posts/:id', (req, res) => {
     const postId = req.params.id;
@@ -240,6 +324,8 @@ app.put('/api/posts/:id', (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
+
+//------DELETE ROUTES------
 
 // DELETE /api/posts/:id
 app.delete('/api/posts/:id', (req, res) => {
