@@ -173,31 +173,36 @@ describe('Checkpoint 5 Conditional Search & Anti-Dump Tests', () => {
 
 describe('Checkpoint 6 User Profile, Auth & Settings Tests', () => {
     let createdUserId;
+    const uniqueSuffix = Date.now();
+    const testUsername = `CosplayQueen_${uniqueSuffix}`;
+    const initialEmail = `queen_${uniqueSuffix}@needlethreads.io`;
+    const updatedEmail = `updated_${uniqueSuffix}@needlethreads.io`;
 
     it('POST /api/login should register a new user when email is provided', async () => {
         const res = await request(app).post('/api/login').send({
-            username: 'CosplayQueen',
-            email: 'queen@needlethreads.io'
+            username: testUsername,
+            email: initialEmail
         });
         expect(res.statusCode).toBe(200);
-        expect(res.body.username).toBe('CosplayQueen');
+        expect(res.body.username).toBe(testUsername);
         createdUserId = res.body.id;
     });
 
     it('GET /api/users/:id should return profile metadata and user posts array', async () => {
         const res = await request(app).get(`/api/users/${createdUserId}`);
         expect(res.statusCode).toBe(200);
-        expect(res.body.email).toBe('queen@needlethreads.io');
+        expect(res.body.email).toBe(initialEmail);
         expect(Array.isArray(res.body.posts)).toBe(true);
     });
 
     it('PUT /api/users/:id should update user bio and email', async () => {
         const res = await request(app).put(`/api/users/${createdUserId}`).send({
-            username: 'CosplayQueen',
-            email: 'updated@needlethreads.io',
+            username: testUsername,
+            email: updatedEmail,
             bio: 'Prop maker specializing in LEDs'
         });
         expect(res.statusCode).toBe(200);
+        expect(res.body.email).toBe(updatedEmail);
         expect(res.body.bio).toBe('Prop maker specializing in LEDs');
     });
 });
