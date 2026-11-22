@@ -13,11 +13,6 @@ import Settings from "./components/Settings";
 import Login from "./components/Login";
 import {AuthProvider} from "./context/AuthContext";
 
-// Placeholder route views
-//const Search = () => <div className="py-5"><h2>Conditional Search</h2><p>Filter build logs by material and tags.</p></div>;
-//const Profile = () => <div className="py-5"><h2>User Profile</h2><p>Crafter portfolio and created build logs.</p></div>;
-//const Settings = () => <div className="py-5"><h2>Settings</h2><p>Manage profile options and preferences.</p></div>;
-
 export default function App() {
     return (
         <AuthProvider>
