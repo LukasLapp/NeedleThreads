@@ -208,6 +208,26 @@ app.get('/api/search', (req, res) => {
     }
 });
 
+// GET /api/users/:id - Fetch user profile & their build logs
+app.get('/api/users/:id', (req, res) => {
+    try {
+        const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+        if (!user) return res.status(404).json({ error: 'User not found' });
+
+        const posts = db.prepare(`
+            SELECT post.*, hub.name as hub_name 
+            FROM posts post
+            JOIN hubs hub ON post.hub_id = hub.id
+            WHERE post.author_id = ?
+            ORDER BY post.created_at DESC
+        `).all(req.params.id);
+
+        res.json({ ...user, posts });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 //------POST ROUTES------
 
 // POST /api/posts
@@ -288,6 +308,36 @@ app.post('/api/posts/:id/comments', (req, res) => {
     }
 });
 
+// POST /api/login - Authenticate or register a crafter profile
+app.post('/api/login', (req, res) => {
+    const { username, email } = req.body;
+    if (!username || !username.trim()) {
+        return res.status(400).json({ error: 'Username is required' });
+    }
+
+    try {
+        const cleanUser = username.trim();
+        let user = db.prepare('SELECT * FROM users WHERE LOWER(username) = LOWER(?)').get(cleanUser);
+
+        // Register automatically if user doesn't exist yet and email is provided
+        if (!user) {
+            if (!email || !email.trim()) {
+                return res.status(404).json({ error: 'User not found. Provide an email to register a new account.' });
+            }
+            const info = db.prepare('INSERT INTO users (username, email, bio) VALUES (?, ?, ?)')
+                .run(cleanUser, email.trim(), 'New NeedleThreads crafter!');
+            user = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
+        }
+
+        res.status(200).json(user);
+    } catch (err) {
+        if (err.message.includes('UNIQUE constraint failed')) {
+            return res.status(400).json({ error: 'Username or email is already in use.' });
+        }
+        res.status(500).json({ error: err.message });
+    }
+});
+
 //------PUT ROUTES------
 
 // PUT /api/posts/:id
@@ -321,6 +371,30 @@ app.put('/api/posts/:id', (req, res) => {
         updatePost();
         res.status(200).json({ id: postId, message: 'Build log successfully updated' });
     } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// PUT /api/users/:id - Update account settings
+app.put('/api/users/:id', (req, res) => {
+    const { username, email, bio } = req.body;
+    if (!username || !username.trim() || !email || !email.trim()) {
+        return res.status(400).json({ error: 'Username and email are required.' });
+    }
+
+    try {
+        const existing = db.prepare('SELECT id FROM users WHERE id = ?').get(req.params.id);
+        if (!existing) return res.status(404).json({ error: 'User not found' });
+
+        db.prepare('UPDATE users SET username = ?, email = ?, bio = ? WHERE id = ?')
+            .run(username.trim(), email.trim(), (bio || '').trim(), req.params.id);
+
+        const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+        res.status(200).json(updatedUser);
+    } catch (err) {
+        if (err.message.includes('UNIQUE constraint failed')) {
+            return res.status(400).json({ error: 'Username or email already taken.' });
+        }
         res.status(500).json({ error: err.message });
     }
 });
