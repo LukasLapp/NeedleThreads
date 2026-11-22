@@ -8,14 +8,19 @@ import Hubs from './components/Hubs';
 import CreateEditPost from "./components/CreateEditPost";
 import BuildLogDetail from "./components/BuildLogDetail";
 import Search from "./components/Search";
+import Profile from "./components/Profile";
+import Settings from "./components/Settings";
+import Login from "./components/Login";
+import {AuthProvider} from "./context/AuthContext";
 
 // Placeholder route views
 //const Search = () => <div className="py-5"><h2>Conditional Search</h2><p>Filter build logs by material and tags.</p></div>;
-const Profile = () => <div className="py-5"><h2>User Profile</h2><p>Crafter portfolio and created build logs.</p></div>;
-const Settings = () => <div className="py-5"><h2>Settings</h2><p>Manage profile options and preferences.</p></div>;
+//const Profile = () => <div className="py-5"><h2>User Profile</h2><p>Crafter portfolio and created build logs.</p></div>;
+//const Settings = () => <div className="py-5"><h2>Settings</h2><p>Manage profile options and preferences.</p></div>;
 
 export default function App() {
     return (
+        <AuthProvider>
         <div className="d-flex flex-column min-vh-100">
             <Header />
             <Container className="flex-grow-1 my-4">
@@ -25,6 +30,7 @@ export default function App() {
                     <Route path="/posts/:id" element={<BuildLogDetail />} />
                     <Route path="/create" element={<CreateEditPost />} />
                     <Route path="/edit/:id" element={<CreateEditPost />} />
+                    <Route path="/login" element={<Login />} />
                     <Route path="/search" element={<Search />} />
                     <Route path="/profile" element={<Profile />} />
                     <Route path="/settings" element={<Settings />} />
@@ -32,5 +38,6 @@ export default function App() {
             </Container>
             <Footer />
         </div>
+        </AuthProvider>
     );
 }
