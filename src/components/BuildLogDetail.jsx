@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, Badge, ProgressBar, Button, Form, Alert, Spinner } from 'react-bootstrap';
+import { useAuth } from '../context/AuthContext';
 
 export default function BuildLogDetail() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const { currentUser } = useAuth();
 
     const [post, setPost] = useState(null);
     const [comments, setComments] = useState([]);
@@ -38,7 +40,7 @@ export default function BuildLogDetail() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                author_id: 1, // Will fall back gracefully on server if ID 1 isn't present
+                author_id: currentUser?.id || 1, // Will fall back gracefully on server if ID 1 isn't present
                 content: newComment,
                 parent_id: replyTo
             })

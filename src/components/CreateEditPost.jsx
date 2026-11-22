@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Form, Button, Alert, Card, Row, Col } from 'react-bootstrap';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 export default function CreateEditPost() {
     const { id } = useParams();
     const isEdit = Boolean(id);
     const navigate = useNavigate();
+    const { currentUser } = useAuth();
 
     const [hubs, setHubs] = useState([]);
     const [formData, setFormData] = useState({
@@ -68,7 +70,7 @@ export default function CreateEditPost() {
 
         const payload = {
             title: formData.title,
-            author_id: 1, // Default seed user
+            author_id: currentUser?.id || 1, // Default seed user
             hub_id: parseInt(formData.hub_id, 10),
             content: formData.content,
             completion_pct: parseInt(formData.completion_pct, 10),
