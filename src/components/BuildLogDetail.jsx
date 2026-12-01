@@ -16,8 +16,9 @@ export default function BuildLogDetail() {
     const [error, setError] = useState(null);
 
     useEffect(() => {
+        const uid = currentUser?.id || 1;
         Promise.all([
-            fetch(`/api/posts/${id}`).then(r => r.json()),
+            fetch(`/api/posts/${id}?user_id=${uid}`).then(r => r.json()),
             fetch(`/api/posts/${id}/comments`).then(r => r.json())
         ])
             .then(([postData, commentData]) => {
@@ -66,6 +67,25 @@ export default function BuildLogDetail() {
         }
     };
 
+    const handleUpvote = () => {
+        fetch(`/api/posts/${id}/upvote`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: currentUser?.id || 1 })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.upvotes !== undefined) {
+                    setPost(prev => ({
+                        ...prev,
+                        upvotes: data.upvotes,
+                        user_has_upvoted: data.upvoted
+                    }));
+                }
+            })
+            .catch(err => console.error('Upvote failed:', err));
+    };
+
     if (loading) return <div className="text-center py-5"><Spinner animation="border" /></div>;
     if (error) return <Alert variant="danger">{error}</Alert>;
 
@@ -79,6 +99,13 @@ export default function BuildLogDetail() {
                 <Card.Body>
                     <div className="d-flex justify-content-between align-items-center mb-2">
                         <Badge bg="info">{post.hub_name}</Badge>
+                        <Button
+                            variant={post.user_has_upvoted ? 'primary' : 'outline-primary'}
+                            size="sm"
+                            onClick={handleUpvote}
+                        >
+                            ^ {post.user_has_upvoted ? 'Upvoted' : 'Upvote'} ({post.upvotes || 0})
+                        </Button>
                         <div>
                             <Button variant="outline-warning" size="sm" className="me-2" onClick={() => navigate(`/edit/${post.id}`)}>Edit</Button>
                             <Button variant="outline-danger" size="sm" onClick={handleDeletePost}>Delete</Button>
