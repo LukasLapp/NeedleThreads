@@ -79,6 +79,15 @@ function initDb() {
         '      FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,\n' +
         '      FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE\n' +
         '      FOREIGN KEY (parent_id) REFERENCES comments(id) ON DELETE CASCADE\n' +
+        '    );\n' +
+        '\n' +
+        '    CREATE TABLE IF NOT EXISTS post_upvotes (\n' +
+        '      user_id INTEGER NOT NULL,\n' +
+        '      post_id INTEGER NOT NULL,\n' +
+        '      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,\n' +
+        '      PRIMARY KEY (user_id, post_id),\n' +
+        '      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,\n' +
+        '      FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE\n' +
         '    );');
 
     // Ensure parent_id column exists if updating an existing database file
