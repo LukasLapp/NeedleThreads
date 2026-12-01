@@ -206,3 +206,28 @@ describe('Checkpoint 6 User Profile, Auth & Settings Tests', () => {
         expect(res.body.bio).toBe('Prop maker specializing in LEDs');
     });
 });
+
+describe('Checkpoint 7 Upvotes', () => {
+    it('POST /api/posts/:id/upvote should toggle vote once per user without inflating count', async () => {
+        const createRes = await request(app).post('/api/posts').send({
+            title: 'Single Vote Test Post',
+            author_id: 1,
+            hub_id: 1,
+            content: 'Testing duplicate upvote guard',
+            completion_pct: 50
+        });
+        const postId = createRes.body.id;
+
+        // First click -> increments to 1
+        const firstVote = await request(app).post(`/api/posts/${postId}/upvote`).send({ user_id: 1 });
+        expect(firstVote.statusCode).toBe(200);
+        expect(firstVote.body.upvotes).toBe(1);
+        expect(firstVote.body.upvoted).toBe(true);
+
+        // Second click by same user -> removes vote back to 0 (cannot stack to 2)
+        const secondVote = await request(app).post(`/api/posts/${postId}/upvote`).send({ user_id: 1 });
+        expect(secondVote.statusCode).toBe(200);
+        expect(secondVote.body.upvotes).toBe(0);
+        expect(secondVote.body.upvoted).toBe(false);
+    });
+});
