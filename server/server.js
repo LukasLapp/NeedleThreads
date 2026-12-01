@@ -81,7 +81,12 @@ app.get('/api/posts/:id', (req, res) => {
             '      JOIN post_tags pt ON t.id = pt.tag_id\n' +
             '      WHERE pt.post_id = ?').all(req.params.id).map(t => t.name);
 
-        res.json({...post, materials, tags});
+        const userId = parseInt(req.query.user_id, 10) || 1;
+        const hasUpvoted = !!db.prepare(
+            'SELECT 1 FROM post_upvotes WHERE user_id = ? AND post_id = ?'
+        ).get(userId, req.params.id);
+
+        res.json({ ...post, materials, tags, user_has_upvoted: hasUpvoted });
     } catch (err) {
         res.status(500).json({error: err.message});
     }
@@ -334,6 +339,51 @@ app.post('/api/login', (req, res) => {
         if (err.message.includes('UNIQUE constraint failed')) {
             return res.status(400).json({ error: 'Username or email is already in use.' });
         }
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// POST /api/posts/:id/upvote - Increment build log upvote counter
+app.post('/api/posts/:id/upvote', (req, res) => {
+    const postId = parseInt(req.params.id, 10);
+    const userId = parseInt(req.body.user_id, 10) || 1;
+
+    try {
+        const post = db.prepare('SELECT id FROM posts WHERE id = ?').get(postId);
+        if (!post) {
+            return res.status(404).json({ error: 'Build log not found' });
+        }
+
+        const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
+        if (!user) {
+            return res.status(404).json({ error: 'User not found' });
+        }
+
+        const toggleVote = db.transaction(() => {
+            const existing = db.prepare(
+                'SELECT 1 FROM post_upvotes WHERE user_id = ? AND post_id = ?'
+            ).get(userId, postId);
+
+            if (existing) {
+                db.prepare('DELETE FROM post_upvotes WHERE user_id = ? AND post_id = ?')
+                    .run(userId, postId);
+                db.prepare('UPDATE posts SET upvotes = MAX(0, upvotes - 1) WHERE id = ?')
+                    .run(postId);
+                return false;
+            } else {
+                db.prepare('INSERT INTO post_upvotes (user_id, post_id) VALUES (?, ?)')
+                    .run(userId, postId);
+                db.prepare('UPDATE posts SET upvotes = upvotes + 1 WHERE id = ?')
+                    .run(postId);
+                return true;
+            }
+        });
+
+        const upvoted = toggleVote();
+        const updated = db.prepare('SELECT id, upvotes FROM posts WHERE id = ?').get(postId);
+
+        res.status(200).json({ ...updated, upvoted });
+    } catch (err) {
         res.status(500).json({ error: err.message });
     }
 });
